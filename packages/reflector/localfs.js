@@ -129,7 +129,14 @@ class LocalDirectory {
     }
 
     file(filename) {
-        return new LocalFile(path.resolve(this.path, filename));
+        // refuse any name that resolves outside the root, such as one with ".." or an absolute path
+        const root = path.resolve(this.path);
+        const resolved = path.resolve(root, filename);
+        const relative = path.relative(root, resolved);
+        if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+            throw new Error(`file name outside ${this.path}: ${filename}`);
+        }
+        return new LocalFile(resolved);
     }
 }
 

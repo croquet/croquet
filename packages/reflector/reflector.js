@@ -2797,11 +2797,26 @@ function recordLatency(client, ms) {
     }
 }
 
+// a snapshot's time, seq and hash become the name of its message log's file
+const SNAPSHOT_HASH = /^[A-Za-z0-9_-]{1,128}$/;
+
+function isValidSnap(args) {
+    return Number.isFinite(args?.time)
+        && Number.isFinite(args.seq)
+        && typeof args.hash === "string" && SNAPSHOT_HASH.test(args.hash);
+}
+
 /** client uploaded a snapshot
  * @param {Client} client - we received from this client
  * @param {{time: Number, seq: Number, hash: String, url: String}} args - the snapshot details
  */
 function SNAP(client, args) {
+    if (!isValidSnap(args)) {
+        client.logger.warn({ event: "reject-snap" }, "rejecting SNAP; invalid arguments");
+        client.safeClose(...REASON.BAD_PROTOCOL);
+        return;
+    }
+
     const id = client.sessionId;
     const shortSessionId = id.slice(0, 8);
     const island = ALL_ISLANDS.get(id);
